@@ -1,0 +1,109 @@
+﻿@model List<VendingMachine>
+@{
+    ViewData["Title"] = ViewBag.Loc["Machines"];
+    var loc = ViewBag.Loc as VendingNetwork.Web.Services.LocalizationService;
+    int total = ViewBag.TotalRecords ?? 0;
+    int page = ViewBag.CurrentPage ?? 1;
+    int pageSize = ViewBag.PageSize ?? 10;
+    int totalPages = (int)Math.Ceiling((double)total / Math.Max(pageSize, 1));
+}
+<h2>@loc["Machines"]</h2>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@Html.Raw(TempData["Success"])</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@Html.Raw(TempData["Error"])</div>
+}
+@if (TempData["Warning"] != null)
+{
+    <div class="alert alert-warning">@Html.Raw(TempData["Warning"])</div>
+}
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h5>@loc["ImportCsv"]</h5>
+        <form asp-action="UploadCsv" method="post" enctype="multipart/form-data">
+            <div class="input-group">
+                <input type="file" name="csvFile" class="form-control" accept=".csv" required>
+                <button type="submit" class="btn btn-primary">@loc["Upload"]</button>
+            </div>
+            <small class="text-muted">@loc["CsvFormat"]</small>
+        </form>
+    </div>
+</div>
+
+<form method="get" class="row g-3 mb-3">
+    <div class="col-md-4">
+        <input type="text" name="filterName" class="form-control" placeholder="@loc["SearchByName"]" value="@ViewBag.FilterName" />
+    </div>
+    <div class="col-md-3">
+        <select name="filterStatus" class="form-select">
+            <option value="">@loc["AllStatuses"]</option>
+            <option value="Работает" selected="@(ViewBag.FilterStatus == "Работает")">@loc["Working"]</option>
+            <option value="Вышел из строя" selected="@(ViewBag.FilterStatus == "Вышел из строя")">@loc["Broken"]</option>
+            <option value="В ремонте/на обслуживании" selected="@(ViewBag.FilterStatus == "В ремонте/на обслуживании")">@loc["Repair"]</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-outline-primary w-100">@loc["Filter"]</button>
+    </div>
+    <div class="col-md-3 text-end">
+        <span class="badge bg-secondary">@loc["TotalRecords"]: @total</span>
+    </div>
+</form>
+
+<table class="table table-striped table-bordered">
+    <thead class="table-dark">
+        <tr>
+            <th>ID</th>
+            <th>@loc["Model"]</th>
+            <th>@loc["SerialNumber"]</th>
+            <th>@loc["Location"]</th>
+            <th>@loc["Status"]</th>
+            <th>@loc["Modem"]</th>
+            <th>@loc["Cash"]</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var m in Model)
+        {
+            <tr>
+                <td>@m.Id</td>
+                <td>@m.ModelName</td>
+                <td>@m.SerialNumber</td>
+                <td>@m.LocationAddress</td>
+                <td>
+                    @switch (m.Status)
+                    {
+                        case "Работает":
+                            <span class="badge bg-success">@loc["Working"]</span>
+                            ; break;
+                        case "Вышел из строя":
+
+                            <span class="badge bg-danger">@loc["Broken"]</span>
+                            ; break;
+                        default:
+
+                            <span class="badge bg-warning text-dark">@loc["Repair"]</span>
+                            ; break;
+                    }
+                </td>
+                <td>@(m.ModemId.HasValue ? "Yes" : "No")</td>
+                <td>@m.CashAmount.ToString("C")</td>
+            </tr>
+        }
+    </tbody>
+</table>
+<nav>
+    <ul class="pagination">
+        @for (int i = 1; i <= totalPages; i++)
+        {
+            <li class="page-item @(i == page ? "active" : "")">
+                <a class="page-link" href="?page=@i&pageSize=@pageSize&filterName=@ViewBag.FilterName&filterStatus=@ViewBag.FilterStatus">@i</a>
+            </li>
+        }
+    </ul>
+</nav>

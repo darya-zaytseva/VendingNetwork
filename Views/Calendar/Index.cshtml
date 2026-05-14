@@ -1,0 +1,185 @@
+﻿@{
+    ViewData["Title"] = ViewBag.Loc["Calendar"];
+    var loc = ViewBag.Loc as VendingNetwork.Web.Services.LocalizationService;
+    var machines = ViewBag.Machines as List<VendingMachine> ?? new List<VendingMachine>();
+}
+<h2>@loc["Calendar"]</h2>
+<div class="mb-3">
+    <span class="badge bg-success">@loc["PlannedMaintenance"]</span>
+    <span class="badge bg-warning text-dark">@loc["DueSoon"]</span>
+    <span class="badge bg-danger">@loc["Overdue"]</span>
+</div>
+<div class="row mb-3 align-items-center">
+    <div class="col-md-3">
+        <div class="btn-group" role="group">
+            <button type="button" class="btn btn-outline-primary active" id="btnMonth" onclick="setView('month')">@loc["Month"]</button>
+            <button type="button" class="btn btn-outline-primary" id="btnWeek" onclick="setView('week')">@loc["Week"]</button>
+            <button type="button" class="btn btn-outline-primary" id="btnYear" onclick="setView('year')">@loc["Year"]</button>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <button class="btn btn-secondary" onclick="navigate(-1)">@loc["Back"]</button>
+        <button class="btn btn-secondary" onclick="navigate(0)">@loc["Today"]</button>
+        <button class="btn btn-secondary" onclick="navigate(1)">@loc["Next"]</button>
+    </div>
+    <div class="col-md-3">
+        <h4 id="calendarTitle" class="m-0"></h4>
+    </div>
+    <div class="col-md-3">
+        <select id="machineFilter" class="form-select" onchange="render()">
+            <option value="">@loc["AllMachines"]</option>
+            @foreach (var m in machines)
+            {
+                <option value="@m.ModelName">@m.Name (@m.ModelName)</option>
+            }
+        </select>
+    </div>
+</div>
+<div id="calendarContainer" class="table-responsive"></div>
+@section Styles {
+    <style>
+        .calendar-table { width:100%; border-collapse:collapse; table-layout:fixed; }
+        .calendar-table th { background:#343a40; color:#fff; text-align:center; padding:8px; }
+        .calendar-table td { border:1px solid #dee2e6; height:100px; vertical-align:top; padding:4px; position:relative; }
+        .calendar-table td.other-month { background:#f8f9fa; color:#adb5bd; }
+        .calendar-table td:hover { background:#e9ecef; }
+        .day-number { font-weight:bold; display:block; margin-bottom:4px; }
+        .event-badge { display:block; font-size:0.75rem; padding:2px 4px; margin-bottom:2px; border-radius:3px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .event-green { background:#d1e7dd; color:#0f5132; border-left:3px solid #198754; }
+        .event-yellow { background:#fff3cd; color:#664d03; border-left:3px solid #ffc107; }
+        .event-red { background:#f8d7da; color:#842029; border-left:3px solid #dc3545; }
+        .week-table td { height:300px; }
+        .year-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:15px; }
+        .year-month { border:1px solid #dee2e6; padding:10px; }
+        .year-month h5 { text-align:center; margin-bottom:10px; }
+        .year-month td { height:30px; text-align:center; vertical-align:middle; }
+        .year-month .has-event { background:#d1e7dd; border-radius:50%; width:24px; height:24px; display:inline-block; line-height:24px; font-weight:bold; cursor:pointer; }
+    </style>
+}
+@section Scripts {
+    <script>
+        let currentDate = new Date();
+        let currentView = 'month';
+        let events = [];
+        fetch('/api/maintenances/schedule')
+            .then(r => r.json())
+            .then(data => { events = data; render(); });
+        function setView(view) {
+            currentView = view;
+            document.querySelectorAll('.btn-group .btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn' + view.charAt(0).toUpperCase() + view.slice(1)).classList.add('active');
+            render();
+        }
+        function navigate(dir) {
+            if (dir === 0) currentDate = new Date();
+            else if (currentView === 'month') currentDate.setMonth(currentDate.getMonth() + dir);
+            else if (currentView === 'week') currentDate.setDate(currentDate.getDate() + dir * 7);
+            else if (currentView === 'year') currentDate.setFullYear(currentDate.getFullYear() + dir);
+            render();
+        }
+        function render() {
+            const filter = document.getElementById('machineFilter').value;
+            const filtered = filter ? events.filter(e => e.title && e.title.includes(filter)) : events;
+            if (currentView === 'month') renderMonth(filtered);
+            else if (currentView === 'week') renderWeek(filtered);
+            else renderYear(filtered);
+        }
+        function renderMonth(data) {
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            const firstDay = new Date(year, month, 1);
+            const startDay = (firstDay.getDay() + 6) % 7;
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const weekDays = ['@loc["Mon"]','@loc["Tue"]','@loc["Wed"]','@loc["Thu"]','@loc["Fri"]','@loc["Sat"]','@loc["Sun"]'];
+            const months = ['@loc["January"]','@loc["February"]','@loc["March"]','@loc["April"]','@loc["May"]','@loc["June"]',
+                            '@loc["July"]','@loc["August"]','@loc["September"]','@loc["October"]','@loc["November"]','@loc["December"]'];
+            document.getElementById('calendarTitle').innerText = months[month] + ' ' + year;
+            let html = '<table class="calendar-table"><thead><tr>';
+            weekDays.forEach(d => html += '<th>' + d + '</th>');
+            html += '</tr></thead><tbody><tr>';
+            let cell = 0;
+            for (let i = 0; i < startDay; i++) { html += '<td class="other-month"></td>'; cell++; }
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = formatDate(year, month, day);
+                const dayEvents = data.filter(e => e.start === dateStr);
+                html += '<td>';
+                html += '<span class="day-number">' + day + '</span>';
+                dayEvents.forEach(e => {
+                    const colorClass = e.color === 'red' ? 'event-red' : e.color === 'yellow' ? 'event-yellow' : 'event-green';
+                    const tooltip = 'Модель: ' + (e.extendedProps?.model || '') +
+                                    '\\nМесто: ' + (e.extendedProps?.location || '') +
+                                    '\\nФранчайзи: ' + (e.extendedProps?.franchisee || '') +
+                                    '\\n' + '@loc["DaysLeft"]' + ': ' + (e.extendedProps?.daysLeft ?? 0);
+                    html += '<span class="event-badge ' + colorClass + '" title="' + tooltip + '" onclick="alert(\'' + tooltip.replace(/\\n/g, '\\n') + '\')">' + e.title + '</span>';
+                });
+                html += '</td>';
+                cell++;
+                if (cell % 7 === 0 && day < daysInMonth) html += '</tr><tr>';
+            }
+            while (cell % 7 !== 0) { html += '<td class="other-month"></td>'; cell++; }
+            html += '</tr></tbody></table>';
+            document.getElementById('calendarContainer').innerHTML = html;
+        }
+        function renderWeek(data) {
+            const startOfWeek = new Date(currentDate);
+            startOfWeek.setDate(currentDate.getDate() - ((currentDate.getDay() + 6) % 7));
+            const weekDays = ['@loc["Mon"]','@loc["Tue"]','@loc["Wed"]','@loc["Thu"]','@loc["Fri"]','@loc["Sat"]','@loc["Sun"]'];
+            document.getElementById('calendarTitle').innerText = 'Week of ' + formatDateObj(startOfWeek);
+            let html = '<table class="calendar-table week-table"><thead><tr>';
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(startOfWeek); d.setDate(startOfWeek.getDate() + i);
+                html += '<th>' + weekDays[i] + '<br><small>' + d.getDate() + '.' + (d.getMonth()+1) + '</small></th>';
+            }
+            html += '</tr></thead><tbody><tr>';
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(startOfWeek); d.setDate(startOfWeek.getDate() + i);
+                const dateStr = formatDateObj(d);
+                const dayEvents = data.filter(e => e.start === dateStr);
+                html += '<td>';
+                dayEvents.forEach(e => {
+                    const colorClass = e.color === 'red' ? 'event-red' : e.color === 'yellow' ? 'event-yellow' : 'event-green';
+                    const tooltip = 'Модель: ' + (e.extendedProps?.model || '') + '\\nМесто: ' + (e.extendedProps?.location || '');
+                    html += '<div class="event-badge ' + colorClass + '" title="' + tooltip + '">' + e.title + '</div>';
+                });
+                html += '</td>';
+            }
+            html += '</tr></tbody></table>';
+            document.getElementById('calendarContainer').innerHTML = html;
+        }
+        function renderYear(data) {
+            const year = currentDate.getFullYear();
+            document.getElementById('calendarTitle').innerText = year;
+            const months = ['@loc["January"]','@loc["February"]','@loc["March"]','@loc["April"]','@loc["May"]','@loc["June"]',
+                            '@loc["July"]','@loc["August"]','@loc["September"]','@loc["October"]','@loc["November"]','@loc["December"]'];
+            const weekDays = ['@loc["Mon"]','@loc["Tue"]','@loc["Wed"]','@loc["Thu"]','@loc["Fri"]','@loc["Sat"]','@loc["Sun"]'];
+            let html = '<div class="year-grid">';
+            for (let m = 0; m < 12; m++) {
+                html += '<div class="year-month"><h5>' + months[m] + '</h5>';
+                html += '<table class="table table-sm"><thead><tr>';
+                weekDays.forEach(d => html += '<th>' + d + '</th>');
+                html += '</tr></thead><tbody>';
+                const first = new Date(year, m, 1);
+                const start = (first.getDay() + 6) % 7;
+                const days = new Date(year, m + 1, 0).getDate();
+                let row = '<tr>';
+                for (let i = 0; i < start; i++) row += '<td></td>';
+                for (let d = 1; d <= days; d++) {
+                    const ds = formatDate(year, m, d);
+                    const has = data.some(e => e.start === ds);
+                    row += '<td>' + (has ? '<span class="has-event" title="' + ds + '">' + d + '</span>' : d) + '</td>';
+                    if ((start + d) % 7 === 0) { row += '</tr><tr>'; }
+                }
+                row += '</tr>';
+                html += row + '</tbody></table></div>';
+            }
+            html += '</div>';
+            document.getElementById('calendarContainer').innerHTML = html;
+        }
+        function formatDate(y, m, d) {
+            return y + '-' + String(m+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+        }
+        function formatDateObj(dt) {
+            return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
+        }
+    </script>
+}

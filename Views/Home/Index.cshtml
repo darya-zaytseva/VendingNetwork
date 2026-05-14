@@ -1,0 +1,37 @@
+﻿@{
+    ViewData["Title"] = ViewBag.Loc["Home"];
+    var loc = ViewBag.Loc as VendingNetwork.Web.Services.LocalizationService;
+}
+<div class="text-center">
+    <h1 class="display-4">@loc["HomeTitle"]</h1>
+    <p class="lead">@loc["HomeSubtitle"]</p>
+</div>
+<div class="row mt-5">
+    <div class="col-md-4 mb-3">
+        <div class="card text-white bg-primary h-100">
+            <div class="card-body">
+                <h5 class="card-title">@loc["Machines"]</h5>
+                <p class="card-text">@loc["MachinesDesc"]</p>
+                <a href="/Machines" class="btn btn-light">@loc["Details"]</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card text-white bg-success h-100">
+            <div class="card-body">
+                <h5 class="card-title">@loc["Calendar"]</h5>
+                <p class="card-text">@loc["CalendarDesc"]</p>
+                <a href="/Calendar" class="btn btn-light">@loc["Details"]</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card text-white bg-warning h-100">
+            <div class="card-body">
+                <h5 class="card-title">@loc["Schedule"]</h5>
+                <p class="card-text">@loc["ScheduleDesc"]</p>
+                <a href="/Schedule" class="btn btn-light">@loc["Details"]</a>
+            </div>
+        </div>
+    </div>
+</div>
